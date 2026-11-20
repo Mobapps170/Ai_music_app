@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Music — Admin Panel</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════
+     LOGIN SCREEN
+══════════════════════════════════════════════════════ -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="brand">
+      <h1>🎵 AI Music</h1>
+      <p>Admin Panel — sign in to continue</p>
+    </div>
+
+    <form id="login-form" novalidate>
+      <div class="form-group">
+        <label for="login-email">Email</label>
+        <input type="email" id="login-email" autocomplete="email"
+               placeholder="admin@example.com" required />
+      </div>
+      <div class="form-group">
+        <label for="login-password">Password</label>
+        <input type="password" id="login-password" autocomplete="current-password"
+               placeholder="••••••••" required />
+      </div>
+
+      <div id="login-error" class="field-error hidden" style="margin-bottom:.75rem"></div>
+
+      <button type="submit" class="btn btn-primary" style="width:100%" id="login-btn">
+        Sign In
+      </button>
+    </form>
+
+    <!-- Forgot password link -->
+    <div style="text-align:center;margin-top:1rem">
+      <a href="#" id="forgot-pwd-link" style="font-size:.85rem;color:var(--primary);text-decoration:none">
+        Forgot password?
+      </a>
+    </div>
+
+    <!-- ── Forgot-password sub-panel (hidden by default) ── -->
+    <div id="forgot-panel" class="hidden" style="margin-top:1.25rem;border-top:1px solid var(--border);padding-top:1.25rem">
+      <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:.75rem">
+        Enter your email and we'll send a reset link.
+      </p>
+      <div class="form-group">
+        <label for="forgot-email">Email Address</label>
+        <input type="email" id="forgot-email" placeholder="admin@example.com" />
+      </div>
+      <div id="forgot-msg" class="hidden" style="font-size:.82rem;margin-bottom:.6rem"></div>
+      <div style="display:flex;gap:.5rem">
+        <button class="btn btn-primary" id="forgot-submit" style="flex:1">Send Reset Link</button>
+        <button class="btn btn-ghost" id="forgot-cancel">Cancel</button>
+      </div>
+    </div>
+
+    <!-- ── Reset-password sub-panel (shown when ?reset_token= is in URL) ── -->
+    <div id="reset-panel" class="hidden" style="margin-top:1.25rem;border-top:1px solid var(--border);padding-top:1.25rem">
+      <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:.75rem">
+        Choose a new password for your account.
+      </p>
+      <div class="form-group">
+        <label for="reset-new-pwd">New Password <span style="font-weight:400">(min 8 chars)</span></label>
+        <input type="password" id="reset-new-pwd" autocomplete="new-password" placeholder="New password" />
+      </div>
+      <div class="form-group">
+        <label for="reset-confirm-pwd">Confirm New Password</label>
+        <input type="password" id="reset-confirm-pwd" autocomplete="new-password" placeholder="Repeat new password" />
+      </div>
+      <div id="reset-msg" class="hidden" style="font-size:.82rem;margin-bottom:.6rem"></div>
+      <button class="btn btn-primary" id="reset-submit" style="width:100%">Set New Password</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════
+     APP SHELL (shown after login)
+══════════════════════════════════════════════════════ -->
+<div id="app-shell" class="hidden">
+
+  <!-- Mobile top bar -->
+  <div id="mobile-topbar">
+    <button id="sidebar-toggle" class="btn btn-ghost btn-icon" aria-label="Menu">☰</button>
+    <h2>🎵 AI Music</h2>
+    <span></span><!-- spacer -->
+  </div>
+
+  <!-- Mobile sidebar overlay -->
+  <div id="sidebar-overlay"></div>
+
+  <!-- ── Sidebar ── -->
+  <nav id="sidebar">
+    <div class="sidebar-header">
+      <h2>🎵 AI Music</h2>
+      <div class="admin-name" id="sidebar-admin-name">Admin</div>
+    </div>
+
+    <div class="sidebar-nav">
+      <a href="#" data-section="songs" class="active">
+        <span class="nav-icon">🎵</span> Songs
+      </a>
+      <a href="#" data-section="categories">
+        <span class="nav-icon">🏷️</span> Categories
+      </a>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="btn btn-ghost" id="change-pwd-btn" style="width:100%;justify-content:center;margin-bottom:.5rem">🔑 Change Password</button>
+      <button class="btn btn-logout" id="logout-btn">🚪 Logout</button>
+    </div>
+  </nav>
+
+  <!-- ── Main content area ── -->
+  <main id="main-area">
+
+    <!-- ───────────────────────────────────────────────
+         SONGS SECTION
+    ─────────────────────────────────────────────────── -->
+    <section id="section-songs" class="section">
+      <div class="section-header">
+        <h2>Songs</h2>
+        <button class="btn btn-primary" id="add-song-btn">＋ Add Song</button>
+      </div>
+
+      <!-- Search / filter toolbar -->
+      <div class="toolbar">
+        <input type="text" id="song-search" placeholder="Search title or artist…" />
+        <select id="cat-filter">
+          <option value="">All Categories</option>
+        </select>
+        <button class="btn btn-ghost" id="song-search-btn">Search</button>
+      </div>
+
+      <!-- Table -->
+      <div class="table-wrap card" id="songs-table-wrap">
+        <div class="spinner-wrap"><div class="spinner"></div></div>
+      </div>
+
+      <!-- Pagination -->
+      <div class="pagination" id="songs-pagination">
+        <span class="pagination-info" id="songs-pagination-info"></span>
+        <div class="pagination-controls">
+          <button class="btn btn-ghost" id="songs-prev">← Prev</button>
+          <button class="btn btn-ghost" id="songs-next">Next →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────────────────────────
+         CATEGORIES SECTION
+    ─────────────────────────────────────────────────── -->
+    <section id="section-categories" class="section hidden">
+      <div class="section-header">
+        <h2>Categories</h2>
+      </div>
+
+      <!-- Add category inline form -->
+      <div class="add-cat-form">
+        <input type="text" id="new-cat-name" placeholder="New category name…" maxlength="80" />
+        <button class="btn btn-primary" id="add-cat-btn">＋ Add</button>
+      </div>
+
+      <!-- Category list card -->
+      <div class="card" id="categories-wrap">
+        <div class="spinner-wrap"><div class="spinner"></div></div>
+      </div>
+    </section>
+
+  </main><!-- /main-area -->
+
+  <!-- ── Fixed audio player bar ── -->
+  <div id="audio-player-bar" class="hidden">
+    <div>
+      <div id="player-title">—</div>
+      <div id="player-artist" class="badge badge-muted"></div>
+    </div>
+    <div id="player-loading" class="hidden">Loading…</div>
+    <audio id="player-audio" controls></audio>
+    <button class="btn btn-ghost btn-icon" id="player-close" title="Close player">✕</button>
+  </div>
+
+</div><!-- /app-shell -->
+
+
+<!-- ══════════════════════════════════════════════════════
+     TOAST CONTAINER
+══════════════════════════════════════════════════════ -->
+<div id="toast-container" aria-live="polite"></div>
+
+
+<!-- ══════════════════════════════════════════════════════
+     MODALS (injected dynamically by app.js)
+══════════════════════════════════════════════════════ -->
+<!-- Add / Edit Song Modal -->
+<div id="song-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="song-modal-title">Add Song</h3>
+      <button class="modal-close" data-close="song-modal" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="song-form" novalidate>
+        <!-- hidden field for edit mode -->
+        <input type="hidden" id="song-modal-id" />
+
+        <div class="form-group">
+          <label for="sm-title">Title *</label>
+          <input type="text" id="sm-title" required maxlength="200" placeholder="Song title" />
+        </div>
+        <div class="form-group">
+          <label for="sm-artist">Artist</label>
+          <input type="text" id="sm-artist" maxlength="200" placeholder="AI Generated" />
+        </div>
+        <div class="form-group">
+          <label for="sm-ai-model">AI Model Used</label>
+          <input type="text" id="sm-ai-model" maxlength="100" placeholder="e.g. Suno v3" />
+        </div>
+        <div class="form-group" id="sm-file-group">
+          <label for="sm-file">Audio File * (.mp3, .mp4, .m4a — max 50 MB)</label>
+          <input type="file" id="sm-file" accept=".mp3,.mp4,.m4a" />
+          <span id="sm-file-error" class="field-error hidden"></span>
+        </div>
+        <div class="form-group">
+          <label>Categories</label>
+          <div class="checkbox-list" id="sm-categories">
+            <!-- populated dynamically -->
+            <span class="badge badge-muted">Loading…</span>
+          </div>
+        </div>
+
+        <!-- Active toggle (edit only) -->
+        <div class="form-group hidden" id="sm-active-group">
+          <label>Status</label>
+          <div class="toggle-wrap">
+            <label class="toggle">
+              <input type="checkbox" id="sm-active" checked />
+              <span class="toggle-slider"></span>
+            </label>
+            <span id="sm-active-label">Active</span>
+          </div>
+        </div>
+
+        <!-- Upload progress -->
+        <div id="sm-progress-wrap" class="hidden">
+          <div class="progress-wrap"><div class="progress-bar" id="sm-progress-bar"></div></div>
+          <div class="progress-label" id="sm-progress-label">0%</div>
+        </div>
+
+        <div id="sm-error" class="field-error hidden" style="margin-top:.5rem"></div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" data-close="song-modal">Cancel</button>
+      <button class="btn btn-primary" id="song-modal-submit">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Dialog Modal -->
+<div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">  <div class="modal" style="max-width:380px">
+    <div class="modal-header">
+      <h3 id="confirm-title">Confirm</h3>
+      <button class="modal-close" data-close="confirm-modal" aria-label="Close">✕</button>
+    </div>
+    <div class="confirm-body" id="confirm-body">Are you sure?</div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" data-close="confirm-modal">Cancel</button>
+      <button class="btn btn-danger" id="confirm-ok">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Change Password Modal -->
+<div id="change-pwd-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <h3>🔑 Change Password</h3>
+      <button class="modal-close" data-close="change-pwd-modal" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="change-pwd-form" novalidate>
+        <div class="form-group">
+          <label for="cp-current">Current Password</label>
+          <input type="password" id="cp-current" autocomplete="current-password"
+                 placeholder="Enter current password" required />
+        </div>
+        <div class="form-group">
+          <label for="cp-new">New Password <span style="font-weight:400;text-transform:none">(min 8 chars)</span></label>
+          <input type="password" id="cp-new" autocomplete="new-password"
+                 placeholder="Enter new password" required minlength="8" />
+        </div>
+        <div class="form-group">
+          <label for="cp-confirm">Confirm New Password</label>
+          <input type="password" id="cp-confirm" autocomplete="new-password"
+                 placeholder="Repeat new password" required />
+        </div>
+        <div id="cp-error" class="field-error hidden" style="margin-top:.25rem"></div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" data-close="change-pwd-modal">Cancel</button>
+      <button class="btn btn-primary" id="cp-submit">Update Password</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
