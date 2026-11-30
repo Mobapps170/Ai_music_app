@@ -26,6 +26,7 @@ const state = {
 
   // All categories (cached for checkboxes & filter dropdown)
   categories: [],
+  categoriesQuery: "",
 
   // Audio player
   currentBlobUrl: null,
@@ -280,14 +281,28 @@ function enterApp() {
 }
 
 /* Login form submit */
-loginForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
+async function handleLogin(e) {
+  if (e) e.preventDefault();
   hide(loginError);
+
+  const emailInput = document.getElementById("login-email");
+  const pwdInput   = document.getElementById("login-password");
+  const email    = emailInput.value.trim();
+  const password = pwdInput.value;
+
+  if (!email) {
+    showLoginError("Please enter your email address.");
+    emailInput.focus();
+    return;
+  }
+  if (!password) {
+    showLoginError("Please enter your password.");
+    pwdInput.focus();
+    return;
+  }
+
   loginBtn.disabled = true;
   loginBtn.textContent = "Signing in…";
-
-  const email    = document.getElementById("login-email").value.trim();
-  const password = document.getElementById("login-password").value;
 
   try {
     // OAuth2PasswordRequestForm expects application/x-www-form-urlencoded
@@ -308,7 +323,8 @@ loginForm.addEventListener("submit", async (e) => {
     }
     if (!tokenData.ok) {
       const j = await tokenData.json().catch(() => ({}));
-      showLoginError(j?.detail || "Login failed.");
+      const msg = typeof j?.detail === "string" ? j.detail : (j?.detail?.[0]?.msg || "Login failed.");
+      showLoginError(msg);
       return;
     }
 
@@ -328,11 +344,20 @@ loginForm.addEventListener("submit", async (e) => {
     loginForm.reset();
     enterApp();
   } catch (err) {
-    showLoginError(err.message);
+    showLoginError(err.message || "Login failed.");
   } finally {
     loginBtn.disabled = false;
     loginBtn.textContent = "Sign In";
   }
+}
+
+loginForm.addEventListener("submit", handleLogin);
+loginBtn.addEventListener("click", handleLogin);
+document.getElementById("login-password").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") handleLogin(e);
+});
+document.getElementById("login-email").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") handleLogin(e);
 });
 
 function showLoginError(msg) {
@@ -347,7 +372,7 @@ logoutBtn.addEventListener("click", () => logout());
    NAVIGATION
 ══════════════════════════════════════════════════════════ */
 
-/** Switch between "songs" and "categories" sections. */
+/** Switch between "songs", "categories", and "admins" sections. */
 function navigateTo(section) {
   state.currentSection = section;
 
@@ -357,16 +382,25 @@ function navigateTo(section) {
   });
 
   // Show/hide sections
-  const songsSection = document.getElementById("section-songs");
-  const catsSection  = document.getElementById("section-categories");
+  const songsSection  = document.getElementById("section-songs");
+  const catsSection   = document.getElementById("section-categories");
+  const adminsSection = document.getElementById("section-admins");
+
   if (section === "songs") {
     show(songsSection);
     hide(catsSection);
+    hide(adminsSection);
     loadSongs();
-  } else {
+  } else if (section === "categories") {
     hide(songsSection);
     show(catsSection);
+    hide(adminsSection);
     loadCategoriesSection();
+  } else if (section === "admins") {
+    hide(songsSection);
+    hide(catsSection);
+    show(adminsSection);
+    loadAdminsSection();
   }
 
   // Close mobile sidebar
@@ -527,10 +561,15 @@ function renderSongsTable() {
       ? song.categories.map(c => `<span class="badge">${esc(c.name)}</span>`).join(" ")
       : `<span class="badge badge-muted">—</span>`;
 
+    const ytLink = song.youtube_url
+      ? `<a href="${esc(song.youtube_url)}" target="_blank" rel="noopener noreferrer" class="badge-yt" title="Watch on YouTube">▶ YouTube</a>`
+      : `<span class="badge badge-muted">—</span>`;
+
     return `<tr>
       <td>${esc(song.title)}</td>
       <td>${esc(song.artist)}</td>
       <td>${catBadges}</td>
+      <td>${ytLink}</td>
       <td>${formatDuration(song.duration_sec)}</td>
       <td>${song.play_count.toLocaleString()}</td>
       <td>${formatDate(song.created_at)}</td>
@@ -549,6 +588,7 @@ function renderSongsTable() {
           <th>Title</th>
           <th>Artist</th>
           <th>Categories</th>
+          <th>YouTube</th>
           <th>Duration</th>
           <th>Plays</th>
           <th>Added</th>
@@ -636,6 +676,7 @@ const songForm        = document.getElementById("song-form");
 const smTitle         = document.getElementById("sm-title");
 const smArtist        = document.getElementById("sm-artist");
 const smAiModel       = document.getElementById("sm-ai-model");
+const smYoutubeUrl    = document.getElementById("sm-youtube-url");
 const smFile          = document.getElementById("sm-file");
 const smFileGroup     = document.getElementById("sm-file-group");
 const smFileError     = document.getElementById("sm-file-error");
@@ -655,6 +696,7 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024; // 50 MB
 function openAddSongModal() {
   songForm.reset();
   songModalIdInp.value = "";
+  smYoutubeUrl.value = "";
   setText(songModalTitle, "Add Song");
   hide(smActiveGroup);
   show(smFileGroup);
@@ -693,6 +735,7 @@ async function openEditSongModal(songId) {
     smTitle.value   = song.title;
     smArtist.value  = song.artist;
     smAiModel.value = song.ai_model_used ?? "";
+    smYoutubeUrl.value = song.youtube_url ?? "";
     smActive.checked = song.is_active !== false;
     setText(smActiveLabel, smActive.checked ? "Active" : "Inactive");
 
@@ -763,6 +806,7 @@ function submitAddSong() {
     formData.append("title",  title);
     formData.append("artist", smArtist.value.trim() || "AI Generated");
     if (smAiModel.value.trim()) formData.append("ai_model_used", smAiModel.value.trim());
+    if (smYoutubeUrl.value.trim()) formData.append("youtube_url", smYoutubeUrl.value.trim());
 
     // Collect selected category IDs → comma-separated string
     const catIds = Array.from(
@@ -837,6 +881,7 @@ async function submitEditSong(songId) {
     artist:    smArtist.value.trim() || "AI Generated",
     is_active: smActive.checked,
     category_ids: catIds,
+    youtube_url: smYoutubeUrl.value.trim() || null,
   };
   if (smAiModel.value.trim()) payload.ai_model_used = smAiModel.value.trim();
 
@@ -949,16 +994,23 @@ async function loadCategoriesSection() {
 
 /** Render the categories table. */
 function renderCategoriesTable() {
-  if (!state.categories.length) {
+  const q = (state.categoriesQuery || "").trim().toLowerCase();
+  const filtered = q
+    ? state.categories.filter(c =>
+        c.name.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q)
+      )
+    : state.categories;
+
+  if (!filtered.length) {
     categoriesWrap.innerHTML = `
       <div class="empty-state">
         <div class="empty-icon">🏷️</div>
-        <p>No categories yet. Add one above!</p>
+        <p>${q ? `No categories matching "${esc(state.categoriesQuery)}".` : 'No categories yet. Click "＋ Add Category" above!'}</p>
       </div>`;
     return;
   }
 
-  const rows = state.categories.map(cat => `
+  const rows = filtered.map(cat => `
     <tr id="cat-row-${cat.id}">
       <td id="cat-cell-name-${cat.id}">${esc(cat.name)}</td>
       <td><code>${esc(cat.slug)}</code></td>
@@ -1056,30 +1108,223 @@ async function saveCatEdit(catId, inp) {
   }
 }
 
-/* Add Category form */
-document.getElementById("add-cat-btn").addEventListener("click", addCategory);
-document.getElementById("new-cat-name").addEventListener("keydown", e => {
-  if (e.key === "Enter") addCategory();
+/* Search Categories */
+const catSearchInput = document.getElementById("cat-search");
+const catSearchBtn   = document.getElementById("cat-search-btn");
+
+function doCatSearch() {
+  state.categoriesQuery = catSearchInput.value.trim();
+  renderCategoriesTable();
+}
+
+catSearchBtn.addEventListener("click", doCatSearch);
+catSearchInput.addEventListener("input", doCatSearch);
+catSearchInput.addEventListener("keydown", e => {
+  if (e.key === "Enter") doCatSearch();
+});
+
+/* Add Category modal */
+const addCatBtn        = document.getElementById("add-cat-btn");
+const categoryForm     = document.getElementById("category-form");
+const cmName           = document.getElementById("cm-name");
+const cmError          = document.getElementById("cm-error");
+const catModalSubmit   = document.getElementById("category-modal-submit");
+
+function showCmError(msg) {
+  cmError.textContent = msg;
+  show(cmError);
+}
+
+addCatBtn.addEventListener("click", () => {
+  categoryForm.reset();
+  hide(cmError);
+  openModal("category-modal");
+  cmName.focus();
+});
+
+catModalSubmit.addEventListener("click", addCategory);
+cmName.addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    addCategory();
+  }
 });
 
 async function addCategory() {
-  const inp  = document.getElementById("new-cat-name");
-  const name = inp.value.trim();
+  hide(cmError);
+  const name = cmName.value.trim();
   if (!name || name.length < 2) {
-    toast("Category name must be at least 2 characters.", "error");
+    showCmError("Category name must be at least 2 characters.");
+    cmName.focus();
     return;
   }
+
+  catModalSubmit.disabled = true;
+  catModalSubmit.textContent = "Adding…";
+
   try {
     await api("/admin/categories", {
       method: "POST",
       body: JSON.stringify({ name }),
     });
-    inp.value = "";
+    closeModal("category-modal");
     toast(`Category "${name}" added.`, "success");
     await loadCategoriesSection();
   } catch (err) {
+    showCmError(err.message);
+  } finally {
+    catModalSubmit.disabled = false;
+    catModalSubmit.textContent = "Add Category";
+  }
+}
+
+
+/* ══════════════════════════════════════════════════════════
+   ADMINS SECTION
+══════════════════════════════════════════════════════════ */
+const adminsTableWrap   = document.getElementById("admins-table-wrap");
+const addAdminBtn       = document.getElementById("add-admin-btn");
+const adminModal        = document.getElementById("admin-modal");
+const adminForm         = document.getElementById("admin-form");
+const admName           = document.getElementById("adm-name");
+const admEmail          = document.getElementById("adm-email");
+const admPassword       = document.getElementById("adm-password");
+const admError          = document.getElementById("adm-error");
+const adminModalSubmit  = document.getElementById("admin-modal-submit");
+
+async function loadAdminsSection() {
+  adminsTableWrap.innerHTML = `<div class="spinner-wrap"><div class="spinner"></div></div>`;
+  try {
+    const admins = await api("/admin/admins");
+    renderAdminsTable(admins);
+  } catch (err) {
+    adminsTableWrap.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><p>${esc(err.message)}</p></div>`;
+  }
+}
+
+function renderAdminsTable(admins) {
+  if (!admins || !admins.length) {
+    adminsTableWrap.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">👥</div>
+        <p>No admins found.</p>
+      </div>`;
+    return;
+  }
+
+  const rows = admins.map(adm => {
+    const isSelf = state.adminUser && adm.id === state.adminUser.id;
+    const actionsHtml = isSelf
+      ? `<span class="badge badge-primary">You</span>`
+      : `<button class="btn btn-danger btn-icon" title="Delete Admin" data-admin-action="delete" data-id="${adm.id}" data-name="${esc(adm.full_name)}">🗑</button>`;
+
+    return `
+      <tr>
+        <td>
+          <div style="font-weight:600">${esc(adm.full_name)}</div>
+        </td>
+        <td><code>${esc(adm.email)}</code></td>
+        <td><span class="badge badge-success">Admin</span></td>
+        <td>${formatDate(adm.created_at)}</td>
+        <td class="actions-cell">${actionsHtml}</td>
+      </tr>
+    `;
+  }).join("");
+
+  adminsTableWrap.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>NAME</th>
+          <th>EMAIL</th>
+          <th>ROLE</th>
+          <th>ADDED</th>
+          <th>ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+
+  // Attach delete handlers
+  adminsTableWrap.querySelectorAll("[data-admin-action='delete']").forEach(btn => {
+    btn.addEventListener("click", () => handleDeleteAdmin(btn.dataset.id, btn.dataset.name));
+  });
+}
+
+async function handleDeleteAdmin(adminId, adminName) {
+  const confirmed = await confirm(
+    "Delete Admin",
+    `Are you sure you want to delete admin "${adminName}"? This action cannot be undone.`,
+    "Delete"
+  );
+  if (!confirmed) return;
+
+  try {
+    await api(`/admin/admins/${adminId}`, { method: "DELETE" });
+    toast(`Admin "${adminName}" deleted successfully.`, "success");
+    await loadAdminsSection();
+  } catch (err) {
     toast(err.message, "error");
   }
+}
+
+// Add Admin modal opening
+addAdminBtn.addEventListener("click", () => {
+  adminForm.reset();
+  hide(admError);
+  openModal("admin-modal");
+  admName.focus();
+});
+
+// Add Admin form submission
+adminModalSubmit.addEventListener("click", async () => {
+  hide(admError);
+
+  const fullName = admName.value.trim();
+  const email    = admEmail.value.trim();
+  const password = admPassword.value;
+
+  if (!fullName) {
+    showAdmError("Please enter full name.");
+    return;
+  }
+  if (!email) {
+    showAdmError("Please enter a valid email address.");
+    return;
+  }
+  if (!password || password.length < 8) {
+    showAdmError("Password must be at least 8 characters.");
+    return;
+  }
+
+  adminModalSubmit.disabled = true;
+  adminModalSubmit.textContent = "Creating…";
+
+  try {
+    await api("/admin/admins", {
+      method: "POST",
+      body: JSON.stringify({
+        full_name: fullName,
+        email: email,
+        password: password,
+      }),
+    });
+
+    closeModal("admin-modal");
+    toast(`Admin "${fullName}" created successfully!`, "success");
+    await loadAdminsSection();
+  } catch (err) {
+    showAdmError(err.message);
+  } finally {
+    adminModalSubmit.disabled = false;
+    adminModalSubmit.textContent = "Create Admin";
+  }
+});
+
+function showAdmError(msg) {
+  admError.textContent = msg;
+  show(admError);
 }
 
 

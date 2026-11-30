@@ -41,6 +41,7 @@ class Song(Base):
     duration_sec: Mapped[int | None]
     file_path: Mapped[str] = mapped_column(String(500))
     ai_model_used: Mapped[str | None] = mapped_column(String(100))
+    youtube_url: Mapped[str | None] = mapped_column(String(500))
     play_count: Mapped[int] = mapped_column(default=0)
     is_active: Mapped[bool] = mapped_column(default=True)
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))

@@ -393,6 +393,26 @@ tbody tr:last-child td { border-bottom: none; }
   white-space: nowrap;
 }
 .badge-muted { background: var(--bg); color: var(--text-muted); }
+.badge-success { background: #dcfce7; color: #16a34a; }
+.badge-primary { background: var(--primary-lt); color: var(--primary); }
+.badge-yt {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .15rem .5rem;
+  border-radius: 999px;
+  font-size: .73rem;
+  font-weight: 600;
+  background: #fee2e2;
+  color: #ef4444;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--transition), color var(--transition);
+}
+.badge-yt:hover {
+  background: #fecaca;
+  color: #dc2626;
+}
 
 /* ── Pagination ───────────────────────────────────────── */
 .pagination {

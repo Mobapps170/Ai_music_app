@@ -5,7 +5,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Song, Like, User, Category
-from app.schemas import SongOut, SongList, CategoryOut
+from app.schemas import SongOut, SongList, CategoryOut,ShareOut
 from app.security import get_current_user
 from pathlib import Path
 
@@ -54,6 +54,19 @@ def stream(song_id: int, _: User = Depends(get_current_user), db: Session = Depe
     return FileResponse(song.file_path, media_type=media_type,
                         content_disposition_type="inline")
 
+@router.get("/{song_id}/share", response_model=ShareOut)
+def share_song(song_id: int, _: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    song = db.get(Song, song_id)
+    if not song or not song.is_active:
+        raise HTTPException(404, "Song not found")
+    if not song.youtube_url:
+        raise HTTPException(404, "Is song ka YouTube link abhi set nahi hai")
+    return ShareOut(
+        song_id=song.id,
+        title=song.title,
+        youtube_url=song.youtube_url,
+        share_text=f"🎵 {song.title}\nYouTube par suno: {song.youtube_url}",
+    )
 @router.post("/{song_id}/like", status_code=204)
 def like(song_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if not db.get(Song, song_id):

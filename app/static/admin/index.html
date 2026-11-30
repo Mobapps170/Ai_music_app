@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Music — Admin Panel</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2" />
 </head>
 <body>
 
@@ -18,7 +18,7 @@
       <p>Admin Panel — sign in to continue</p>
     </div>
 
-    <form id="login-form" novalidate>
+    <form id="login-form" action="javascript:void(0);" onsubmit="return false;" novalidate>
       <div class="form-group">
         <label for="login-email">Email</label>
         <input type="email" id="login-email" autocomplete="email"
@@ -32,7 +32,7 @@
 
       <div id="login-error" class="field-error hidden" style="margin-bottom:.75rem"></div>
 
-      <button type="submit" class="btn btn-primary" style="width:100%" id="login-btn">
+      <button type="button" class="btn btn-primary" style="width:100%" id="login-btn">
         Sign In
       </button>
     </form>
@@ -109,6 +109,9 @@
       <a href="#" data-section="categories">
         <span class="nav-icon">🏷️</span> Categories
       </a>
+      <a href="#" data-section="admins">
+        <span class="nav-icon">👥</span> Admins
+      </a>
     </div>
 
     <div class="sidebar-footer">
@@ -159,16 +162,32 @@
     <section id="section-categories" class="section hidden">
       <div class="section-header">
         <h2>Categories</h2>
+        <button class="btn btn-primary" id="add-cat-btn">＋ Add Category</button>
       </div>
 
-      <!-- Add category inline form -->
-      <div class="add-cat-form">
-        <input type="text" id="new-cat-name" placeholder="New category name…" maxlength="80" />
-        <button class="btn btn-primary" id="add-cat-btn">＋ Add</button>
+      <!-- Search toolbar -->
+      <div class="toolbar">
+        <input type="text" id="cat-search" placeholder="Search category name or slug…" />
+        <button class="btn btn-ghost" id="cat-search-btn">Search</button>
       </div>
 
       <!-- Category list card -->
       <div class="card" id="categories-wrap">
+        <div class="spinner-wrap"><div class="spinner"></div></div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────────────────────────
+         ADMINS SECTION
+    ─────────────────────────────────────────────────── -->
+    <section id="section-admins" class="section hidden">
+      <div class="section-header">
+        <h2>Admins</h2>
+        <button class="btn btn-primary" id="add-admin-btn">＋ Add Admin</button>
+      </div>
+
+      <!-- Admins list table -->
+      <div class="table-wrap card" id="admins-table-wrap">
         <div class="spinner-wrap"><div class="spinner"></div></div>
       </div>
     </section>
@@ -221,6 +240,10 @@
         <div class="form-group">
           <label for="sm-ai-model">AI Model Used</label>
           <input type="text" id="sm-ai-model" maxlength="100" placeholder="e.g. Suno v3" />
+        </div>
+        <div class="form-group">
+          <label for="sm-youtube-url">YouTube URL <span style="font-weight:400;text-transform:none">(optional)</span></label>
+          <input type="text" id="sm-youtube-url" maxlength="500" placeholder="https://www.youtube.com/watch?v=..." />
         </div>
         <div class="form-group" id="sm-file-group">
           <label for="sm-file">Audio File * (.mp3, .mp4, .m4a — max 50 MB)</label>
@@ -277,6 +300,60 @@
   </div>
 </div>
 
+<!-- Add Category Modal -->
+<div id="category-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <h3>🏷️ Add Category</h3>
+      <button class="modal-close" data-close="category-modal" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="category-form" action="javascript:void(0);" onsubmit="return false;" novalidate>
+        <div class="form-group">
+          <label for="cm-name">Category Name *</label>
+          <input type="text" id="cm-name" required maxlength="80" placeholder="e.g. Bollywood, Lo-Fi, Devotional" />
+        </div>
+        <div id="cm-error" class="field-error hidden" style="margin-top:.5rem"></div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" data-close="category-modal">Cancel</button>
+      <button class="btn btn-primary" id="category-modal-submit">Add Category</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Admin Modal -->
+<div id="admin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header">
+      <h3>👥 Add New Admin</h3>
+      <button class="modal-close" data-close="admin-modal" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="admin-form" novalidate>
+        <div class="form-group">
+          <label for="adm-name">Full Name *</label>
+          <input type="text" id="adm-name" required maxlength="120" placeholder="e.g. Rahul Sharma" />
+        </div>
+        <div class="form-group">
+          <label for="adm-email">Email Address *</label>
+          <input type="email" id="adm-email" required placeholder="admin2@example.com" />
+        </div>
+        <div class="form-group">
+          <label for="adm-password">Password * <span style="font-weight:400;text-transform:none">(min 8 chars)</span></label>
+          <input type="password" id="adm-password" required minlength="8" placeholder="••••••••" />
+        </div>
+        <div id="adm-error" class="field-error hidden" style="margin-top:.5rem"></div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" data-close="admin-modal">Cancel</button>
+      <button class="btn btn-primary" id="admin-modal-submit">Create Admin</button>
+    </div>
+  </div>
+</div>
+
 <!-- Change Password Modal -->
 <div id="change-pwd-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
   <div class="modal" style="max-width:420px">
@@ -311,6 +388,6 @@
   </div>
 </div>
 
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

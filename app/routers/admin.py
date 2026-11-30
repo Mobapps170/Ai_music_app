@@ -2,11 +2,12 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.models import Song, User, Category
-from app.schemas import SongOut, SongUpdate, CategoryIn, CategoryOut
-from app.security import admin_only
+from app.models import Song, User, Category, Role, Like, PasswordResetToken
+from app.schemas import SongOut, SongUpdate, CategoryIn, CategoryOut, AdminCreateIn, UserOut
+from app.security import admin_only, hash_password
 from app.storage import save_audio
 import re
+from app.youtube import clean_youtube_url
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
 @router.post("/songs", response_model=SongOut, status_code=201)
@@ -18,6 +19,7 @@ def add_song(
     file: UploadFile = File(...),
     admin: User = Depends(admin_only),
     db: Session = Depends(get_db),
+    youtube_url: str | None = Form(None),
 ):
     categories = []
     if category_ids:
@@ -29,6 +31,13 @@ def add_song(
         if len(categories) != len(set(ids)):
             raise HTTPException(400, "Koi category ID galat hai")
 
+    yt = None
+    if youtube_url and youtube_url.strip():
+        try:
+            yt = clean_youtube_url(youtube_url)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
     try:
         path, duration = save_audio(file)
     except ValueError as e:
@@ -36,7 +45,7 @@ def add_song(
 
     song = Song(title=title, artist=artist, ai_model_used=ai_model_used,
                 file_path=path, duration_sec=duration, uploaded_by=admin.id,
-                categories=categories)
+                categories=categories, youtube_url=yt)
     db.add(song); db.commit(); db.refresh(song)
     return song
 
@@ -48,6 +57,15 @@ def update_song(song_id: int, data: SongUpdate,
         raise HTTPException(404, "Song not found")
     fields = data.model_dump(exclude_unset=True)
     category_ids = fields.pop("category_ids", None)
+    if "youtube_url" in fields:
+        yt_val = fields["youtube_url"]
+        if yt_val and yt_val.strip():
+            try:
+                fields["youtube_url"] = clean_youtube_url(yt_val)
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+        else:
+            fields["youtube_url"] = None
     for k, v in fields.items():
         setattr(song, k, v)
     if category_ids is not None:
@@ -57,6 +75,7 @@ def update_song(song_id: int, data: SongUpdate,
         song.categories = cats
     db.commit(); db.refresh(song)
     return song
+
 @router.delete("/songs/{song_id}", status_code=204)
 def delete_song(song_id: int, _: User = Depends(admin_only), db: Session = Depends(get_db)):
     song = db.get(Song, song_id)
@@ -92,4 +111,59 @@ def delete_category(cat_id: int, _: User = Depends(admin_only), db: Session = De
     cat = db.get(Category, cat_id)
     if not cat:
         raise HTTPException(404, "Category not found")
-    db.delete(cat); db.commit()    
+    db.delete(cat); db.commit()
+
+
+# --- Admin User Management ---
+
+@router.get("/admins", response_model=list[UserOut])
+def list_admins(_: User = Depends(admin_only), db: Session = Depends(get_db)):
+    """List all administrators."""
+    return db.query(User).filter(User.role == Role.admin).order_by(User.created_at.desc()).all()
+
+
+@router.post("/admins", response_model=UserOut, status_code=201)
+def add_admin(
+    data: AdminCreateIn,
+    _: User = Depends(admin_only),
+    db: Session = Depends(get_db),
+):
+    """Create a new administrator account."""
+    if db.query(User).filter(User.email == data.email).first():
+        raise HTTPException(400, "Email already registered")
+
+    new_admin = User(
+        email=data.email,
+        password_hash=hash_password(data.password),
+        full_name=data.full_name.strip(),
+        role=Role.admin,
+        is_active=True,
+    )
+    db.add(new_admin)
+    db.commit()
+    db.refresh(new_admin)
+    return new_admin
+
+
+@router.delete("/admins/{admin_id}", status_code=204)
+def delete_admin(
+    admin_id: int,
+    current_admin: User = Depends(admin_only),
+    db: Session = Depends(get_db),
+):
+    """Delete an administrator account. Admins cannot delete their own account."""
+    if admin_id == current_admin.id:
+        raise HTTPException(400, "You cannot delete your own admin account")
+
+    target = db.get(User, admin_id)
+    if not target or target.role != Role.admin:
+        raise HTTPException(404, "Admin not found")
+
+    # Reassign any songs uploaded by this admin to current_admin to maintain referential integrity
+    db.query(Song).filter(Song.uploaded_by == admin_id).update({"uploaded_by": current_admin.id})
+    db.query(Like).filter(Like.user_id == admin_id).delete()
+    db.query(PasswordResetToken).filter(PasswordResetToken.user_id == admin_id).delete()
+
+    db.delete(target)
+    db.commit()
+
