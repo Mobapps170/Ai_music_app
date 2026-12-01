@@ -2,13 +2,24 @@
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 from app.database import Base, engine
 from app.routers import auth, admin, songs
-from pathlib import Path
-from fastapi.responses import FileResponse
+from app.storage import COVER_DIR
 
 Base.metadata.create_all(bind=engine)   # shuru me kaafi hai, baad me Alembic lagana
+
+
+def _ensure_song_cover_column():
+    with engine.begin() as conn:
+        cols = {row[1] for row in conn.execute(text("PRAGMA table_info(songs)")).fetchall()}
+        if "cover_path" not in cols:
+            conn.execute(text("ALTER TABLE songs ADD COLUMN cover_path VARCHAR(500)"))
+
+
+_ensure_song_cover_column()
 
 app = FastAPI(title="AI Music Streaming API")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"],
@@ -36,6 +47,9 @@ def terms_page():
 @app.get("/privacy", include_in_schema=False)
 def privacy_page():
     return FileResponse(LEGAL_DIR / "privacy.html")
+
+COVER_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/media/covers", StaticFiles(directory=str(COVER_DIR)), name="covers")
 
 # Mount the admin panel at / (must be after API routers so API routes take priority)
 # Path is relative to this file so it works from any working directory.

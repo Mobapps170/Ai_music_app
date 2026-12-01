@@ -53,6 +53,7 @@ class SongOut(BaseModel):
     created_at: datetime
     categories: list[CategoryOut] = []
     youtube_url: str | None = None  # NAYA
+    cover_url: str | None = None
 
 class SongList(BaseModel):
     total: int

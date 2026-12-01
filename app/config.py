@@ -16,4 +16,7 @@ class Settings(BaseSettings):
     # How long a password-reset token is valid (minutes)
     RESET_TOKEN_MINUTES: int = 30
 
+    # Public base URL for media URLs (e.g. http://66.116.198.68:8088, no trailing slash)
+    PUBLIC_BASE_URL: str = ""
+
 settings = Settings()

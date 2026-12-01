@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Music — Admin Panel</title>
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
 
@@ -196,9 +196,12 @@
 
   <!-- ── Fixed audio player bar ── -->
   <div id="audio-player-bar" class="hidden">
-    <div>
-      <div id="player-title">—</div>
-      <div id="player-artist" class="badge badge-muted"></div>
+    <div class="player-meta">
+      <div id="player-cover-wrap"></div>
+      <div style="min-width:0">
+        <div id="player-title">—</div>
+        <div id="player-artist" class="badge badge-muted"></div>
+      </div>
     </div>
     <div id="player-loading" class="hidden">Loading…</div>
     <audio id="player-audio" controls></audio>
@@ -249,6 +252,33 @@
           <label for="sm-file">Audio File * (.mp3, .mp4, .m4a — max 50 MB)</label>
           <input type="file" id="sm-file" accept=".mp3,.mp4,.m4a" />
           <span id="sm-file-error" class="field-error hidden"></span>
+        </div>
+
+        <!-- Cover image (Add mode) -->
+        <div class="form-group" id="sm-cover-add-group">
+          <label for="sm-cover">Cover image (optional) <span style="font-weight:400;text-transform:none">(.jpg, .png, .webp — max 5 MB)</span></label>
+          <input type="file" id="sm-cover" accept=".jpg,.jpeg,.png,.webp" />
+          <div id="sm-cover-add-preview-wrap" class="cover-preview-wrap hidden">
+            <img id="sm-cover-add-preview" class="cover-preview-img" alt="Cover preview" />
+            <button type="button" class="btn btn-ghost btn-icon" id="sm-cover-add-clear" title="Remove selected image">✕</button>
+          </div>
+        </div>
+
+        <!-- Cover image (Edit mode) -->
+        <div class="form-group hidden" id="sm-cover-edit-group">
+          <label>Cover Image</label>
+          <div class="cover-preview-wrap" style="margin-top:.25rem;margin-bottom:.6rem">
+            <div id="sm-cover-edit-preview-wrap"></div>
+            <div style="display:flex;flex-direction:column;gap:.4rem;align-items:flex-start">
+              <label class="btn btn-ghost" for="sm-cover-edit-input" style="margin:0;cursor:pointer;font-size:.82rem;padding:.35rem .75rem">
+                Change image
+              </label>
+              <input type="file" id="sm-cover-edit-input" accept=".jpg,.jpeg,.png,.webp" class="hidden" />
+              <button type="button" class="btn btn-danger hidden" id="sm-cover-remove-btn" style="font-size:.8rem;padding:.3rem .7rem">
+                Remove image
+              </button>
+            </div>
+          </div>
         </div>
         <div class="form-group">
           <label>Categories</label>
@@ -388,6 +418,6 @@
   </div>
 </div>
 
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

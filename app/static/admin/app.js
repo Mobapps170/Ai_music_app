@@ -565,7 +565,12 @@ function renderSongsTable() {
       ? `<a href="${esc(song.youtube_url)}" target="_blank" rel="noopener noreferrer" class="badge-yt" title="Watch on YouTube">▶ YouTube</a>`
       : `<span class="badge badge-muted">—</span>`;
 
+    const coverHtml = song.cover_url
+      ? `<img src="${esc(song.cover_url)}" alt="${esc(song.title)}" class="cover-thumb" loading="lazy" />`
+      : `<div class="cover-placeholder" aria-hidden="true">🎵</div>`;
+
     return `<tr>
+      <td>${coverHtml}</td>
       <td>${esc(song.title)}</td>
       <td>${esc(song.artist)}</td>
       <td>${catBadges}</td>
@@ -574,7 +579,7 @@ function renderSongsTable() {
       <td>${song.play_count.toLocaleString()}</td>
       <td>${formatDate(song.created_at)}</td>
       <td class="actions-cell">
-        <button class="btn btn-ghost btn-icon" title="Play" data-action="play" data-id="${song.id}" data-title="${esc(song.title)}" data-artist="${esc(song.artist)}">▶</button>
+        <button class="btn btn-ghost btn-icon" title="Play" data-action="play" data-id="${song.id}" data-title="${esc(song.title)}" data-artist="${esc(song.artist)}" data-cover="${esc(song.cover_url || "")}">▶</button>
         <button class="btn btn-ghost btn-icon" title="Edit" data-action="edit" data-id="${song.id}">✏️</button>
         <button class="btn btn-danger btn-icon" title="Delete" data-action="delete" data-id="${song.id}" data-title="${esc(song.title)}">🗑</button>
       </td>
@@ -585,6 +590,7 @@ function renderSongsTable() {
     <table>
       <thead>
         <tr>
+          <th>Cover</th>
           <th>Title</th>
           <th>Artist</th>
           <th>Categories</th>
@@ -611,7 +617,7 @@ async function handleSongAction(e) {
   const id     = parseInt(btn.dataset.id, 10);
 
   if (action === "play") {
-    playPreview(id, btn.dataset.title, btn.dataset.artist);
+    playPreview(id, btn.dataset.title, btn.dataset.artist, btn.dataset.cover || null);
   } else if (action === "edit") {
     openEditSongModal(id);
   } else if (action === "delete") {
@@ -680,6 +686,15 @@ const smYoutubeUrl    = document.getElementById("sm-youtube-url");
 const smFile          = document.getElementById("sm-file");
 const smFileGroup     = document.getElementById("sm-file-group");
 const smFileError     = document.getElementById("sm-file-error");
+const smCoverAddGroup = document.getElementById("sm-cover-add-group");
+const smCoverInp      = document.getElementById("sm-cover");
+const smCoverAddPrevWrap = document.getElementById("sm-cover-add-preview-wrap");
+const smCoverAddPrev  = document.getElementById("sm-cover-add-preview");
+const smCoverAddClear = document.getElementById("sm-cover-add-clear");
+const smCoverEditGroup = document.getElementById("sm-cover-edit-group");
+const smCoverEditPrevWrap = document.getElementById("sm-cover-edit-preview-wrap");
+const smCoverEditInp  = document.getElementById("sm-cover-edit-input");
+const smCoverRemoveBtn = document.getElementById("sm-cover-remove-btn");
 const smActiveGroup   = document.getElementById("sm-active-group");
 const smActive        = document.getElementById("sm-active");
 const smActiveLabel   = document.getElementById("sm-active-label");
@@ -691,15 +706,52 @@ const songModalSubmit = document.getElementById("song-modal-submit");
 
 const ALLOWED_EXTS   = [".mp3", ".mp4", ".m4a"];
 const MAX_FILE_BYTES = 50 * 1024 * 1024; // 50 MB
+const ALLOWED_COVER_EXTS = [".jpg", ".jpeg", ".png", ".webp"];
+const MAX_COVER_BYTES = 5 * 1024 * 1024; // 5 MB
+let addCoverPreviewUrl = null;
+
+function revokeAddCoverPreview() {
+  if (addCoverPreviewUrl) {
+    URL.revokeObjectURL(addCoverPreviewUrl);
+    addCoverPreviewUrl = null;
+  }
+  smCoverAddPrev.src = "";
+  hide(smCoverAddPrevWrap);
+}
+
+function validateCoverFile(file) {
+  const dot = file.name.lastIndexOf(".");
+  const ext = dot >= 0 ? file.name.substring(dot).toLowerCase() : "";
+  if (!ALLOWED_COVER_EXTS.includes(ext)) {
+    return "Invalid cover image type. Allowed: .jpg, .jpeg, .png, .webp";
+  }
+  if (file.size > MAX_COVER_BYTES) {
+    return "Cover image exceeds 5 MB limit.";
+  }
+  return null;
+}
+
+function renderEditCoverPreview(coverUrl, title = "") {
+  if (coverUrl) {
+    smCoverEditPrevWrap.innerHTML = `<img src="${esc(coverUrl)}" alt="${esc(title)}" class="cover-preview-img" />`;
+    show(smCoverRemoveBtn);
+  } else {
+    smCoverEditPrevWrap.innerHTML = `<div class="cover-preview-placeholder" aria-hidden="true">🎵</div>`;
+    hide(smCoverRemoveBtn);
+  }
+}
 
 /** Open "Add Song" modal. */
 function openAddSongModal() {
   songForm.reset();
   songModalIdInp.value = "";
   smYoutubeUrl.value = "";
+  revokeAddCoverPreview();
   setText(songModalTitle, "Add Song");
   hide(smActiveGroup);
   show(smFileGroup);
+  show(smCoverAddGroup);
+  hide(smCoverEditGroup);
   hide(smError);
   hide(smFileError);
   hide(smProgressWrap);
@@ -714,9 +766,12 @@ function openAddSongModal() {
 /** Open "Edit Song" modal, pre-fill from API. */
 async function openEditSongModal(songId) {
   songForm.reset();
+  revokeAddCoverPreview();
   songModalIdInp.value = songId;
   setText(songModalTitle, "Edit Song");
   hide(smFileGroup);    // no file re-upload in edit mode
+  hide(smCoverAddGroup);
+  show(smCoverEditGroup);
   show(smActiveGroup);
   hide(smError);
   hide(smFileError);
@@ -738,6 +793,7 @@ async function openEditSongModal(songId) {
     smYoutubeUrl.value = song.youtube_url ?? "";
     smActive.checked = song.is_active !== false;
     setText(smActiveLabel, smActive.checked ? "Active" : "Inactive");
+    renderEditCoverPreview(song.cover_url, song.title);
 
     buildCategoryCheckboxes(song.categories.map(c => c.id));
   } catch (err) {
@@ -770,6 +826,79 @@ smFile.addEventListener("change", () => {
     smFileError.textContent = "File exceeds 50 MB limit.";
     show(smFileError);
     smFile.value = "";
+  }
+});
+
+/* Add-mode cover image selection & clear */
+smCoverInp.addEventListener("change", () => {
+  revokeAddCoverPreview();
+  const file = smCoverInp.files[0];
+  if (!file) return;
+
+  const err = validateCoverFile(file);
+  if (err) {
+    toast(err, "error");
+    smCoverInp.value = "";
+    return;
+  }
+  addCoverPreviewUrl = URL.createObjectURL(file);
+  smCoverAddPrev.src = addCoverPreviewUrl;
+  show(smCoverAddPrevWrap);
+});
+
+smCoverAddClear.addEventListener("click", () => {
+  smCoverInp.value = "";
+  revokeAddCoverPreview();
+});
+
+/* Edit-mode cover replace */
+smCoverEditInp.addEventListener("change", async () => {
+  const file = smCoverEditInp.files[0];
+  if (!file) return;
+
+  const err = validateCoverFile(file);
+  if (err) {
+    toast(err, "error");
+    smCoverEditInp.value = "";
+    return;
+  }
+
+  const songId = parseInt(songModalIdInp.value, 10);
+  if (!songId) return;
+
+  const fd = new FormData();
+  fd.append("cover", file);
+
+  try {
+    const updated = await api(`/admin/songs/${songId}/cover`, {
+      method: "PUT",
+      body: fd,
+    });
+    renderEditCoverPreview(updated.cover_url, updated.title);
+    toast("Cover image updated.", "success");
+    await loadSongs();
+  } catch (e) {
+    toast(e.message, "error");
+  } finally {
+    smCoverEditInp.value = "";
+  }
+});
+
+/* Edit-mode cover remove */
+smCoverRemoveBtn.addEventListener("click", async () => {
+  const songId = parseInt(songModalIdInp.value, 10);
+  if (!songId) return;
+
+  const ok = await confirm("Remove Cover", "Remove the cover image from this song?", "Remove");
+  if (!ok) return;
+
+  try {
+    await api(`/admin/songs/${songId}/cover`, { method: "DELETE" });
+    renderEditCoverPreview(null);
+    toast("Cover image removed.", "success");
+    await loadSongs();
+  } catch (e) {
+    toast(e.message, "error");
   }
 });
 
@@ -815,6 +944,18 @@ function submitAddSong() {
     if (catIds) formData.append("category_ids", catIds);
 
     formData.append("file", file);
+
+    const coverFile = smCoverInp.files[0];
+    if (coverFile) {
+      const coverErr = validateCoverFile(coverFile);
+      if (coverErr) {
+        toast(coverErr, "error");
+        showSongError(coverErr);
+        resolve();
+        return;
+      }
+      formData.append("cover", coverFile);
+    }
 
     // Use XMLHttpRequest for upload progress
     const xhr = new XMLHttpRequest();
@@ -911,6 +1052,7 @@ function showSongError(msg) {
    AUDIO PLAYER (blob approach for auth'd stream)
 ══════════════════════════════════════════════════════════ */
 const playerBar     = document.getElementById("audio-player-bar");
+const playerCoverWrap = document.getElementById("player-cover-wrap");
 const playerTitle   = document.getElementById("player-title");
 const playerArtist  = document.getElementById("player-artist");
 const playerAudio   = document.getElementById("player-audio");
@@ -925,11 +1067,12 @@ function stopPlayer() {
   }
   playerAudio.src = "";
   state.currentSongId = null;
+  playerCoverWrap.innerHTML = "";
   hide(playerBar);
 }
 
 /** Fetch audio with auth header, convert to blob, play. */
-async function playPreview(songId, title, artist) {
+async function playPreview(songId, title, artist, coverUrl = null) {
   // If same song, just show/play
   if (state.currentSongId === songId && state.currentBlobUrl) {
     playerAudio.play();
@@ -943,6 +1086,9 @@ async function playPreview(songId, title, artist) {
   }
 
   // Show player bar with loading state
+  playerCoverWrap.innerHTML = coverUrl
+    ? `<img src="${esc(coverUrl)}" alt="${esc(title || "")}" class="player-cover" />`
+    : `<div class="player-cover-placeholder" aria-hidden="true">🎵</div>`;
   setText(playerTitle, title || "Loading…");
   setText(playerArtist, artist || "");
   playerAudio.src = "";

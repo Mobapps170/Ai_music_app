@@ -5,7 +5,7 @@ from app.database import get_db
 from app.models import Song, User, Category, Role, Like, PasswordResetToken
 from app.schemas import SongOut, SongUpdate, CategoryIn, CategoryOut, AdminCreateIn, UserOut
 from app.security import admin_only, hash_password
-from app.storage import save_audio
+from app.storage import save_audio, save_cover
 import re
 from app.youtube import clean_youtube_url
 
@@ -17,6 +17,7 @@ def add_song(
     category_ids: str | None = Form(None, description="Comma separated, e.g. 1,3"),
     ai_model_used: str | None = Form(None),
     file: UploadFile = File(...),
+    cover: UploadFile | None = File(None),
     admin: User = Depends(admin_only),
     db: Session = Depends(get_db),
     youtube_url: str | None = Form(None),
@@ -43,9 +44,17 @@ def add_song(
     except ValueError as e:
         raise HTTPException(400, str(e))
 
+    cover_path = None
+    if cover and cover.filename:
+        try:
+            cover_path = save_cover(cover)
+        except ValueError as e:
+            Path(path).unlink(missing_ok=True)
+            raise HTTPException(400, str(e))
+
     song = Song(title=title, artist=artist, ai_model_used=ai_model_used,
                 file_path=path, duration_sec=duration, uploaded_by=admin.id,
-                categories=categories, youtube_url=yt)
+                categories=categories, youtube_url=yt, cover_path=cover_path)
     db.add(song); db.commit(); db.refresh(song)
     return song
 
@@ -82,7 +91,53 @@ def delete_song(song_id: int, _: User = Depends(admin_only), db: Session = Depen
     if not song:
         raise HTTPException(404, "Song not found")
     Path(song.file_path).unlink(missing_ok=True)
+    if song.cover_path:
+        Path(song.cover_path).unlink(missing_ok=True)
     db.delete(song); db.commit()
+
+
+@router.put("/songs/{song_id}/cover", response_model=SongOut)
+def replace_song_cover(
+    song_id: int,
+    cover: UploadFile = File(...),
+    _: User = Depends(admin_only),
+    db: Session = Depends(get_db),
+):
+    """Upload or replace a song's cover image."""
+    song = db.get(Song, song_id)
+    if not song:
+        raise HTTPException(404, "Song not found")
+
+    try:
+        new_cover_path = save_cover(cover)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+    old_cover_path = song.cover_path
+    song.cover_path = new_cover_path
+    db.commit()
+    db.refresh(song)
+
+    if old_cover_path and old_cover_path != new_cover_path:
+        Path(old_cover_path).unlink(missing_ok=True)
+    return song
+
+
+@router.delete("/songs/{song_id}/cover", status_code=204)
+def delete_song_cover(
+    song_id: int,
+    _: User = Depends(admin_only),
+    db: Session = Depends(get_db),
+):
+    """Remove a song's cover image."""
+    song = db.get(Song, song_id)
+    if not song:
+        raise HTTPException(404, "Song not found")
+
+    if song.cover_path:
+        Path(song.cover_path).unlink(missing_ok=True)
+        song.cover_path = None
+        db.commit()
 
 def make_slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")

@@ -1,9 +1,10 @@
 # app/models.py
 import enum
 from datetime import datetime
+from pathlib import Path
 from sqlalchemy import String, ForeignKey, DateTime, Enum, Table, Column, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.orm import Mapped, mapped_column
+from app.config import settings
 from app.database import Base
 
 class Role(str, enum.Enum):
@@ -42,6 +43,7 @@ class Song(Base):
     file_path: Mapped[str] = mapped_column(String(500))
     ai_model_used: Mapped[str | None] = mapped_column(String(100))
     youtube_url: Mapped[str | None] = mapped_column(String(500))
+    cover_path: Mapped[str | None] = mapped_column(String(500))
     play_count: Mapped[int] = mapped_column(default=0)
     is_active: Mapped[bool] = mapped_column(default=True)
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
@@ -49,6 +51,13 @@ class Song(Base):
     categories: Mapped[list["Category"]] = relationship(
         secondary=song_categories, lazy="selectin"
     )
+
+    @property
+    def cover_url(self) -> str | None:
+        if not self.cover_path:
+            return None
+        base = settings.PUBLIC_BASE_URL.rstrip("/")
+        return f"{base}/media/covers/{Path(self.cover_path).name}"
 class Like(Base):
     __tablename__ = "likes"
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)

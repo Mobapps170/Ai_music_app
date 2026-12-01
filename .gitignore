@@ -48,8 +48,11 @@ music.db
 uploads/*
 !uploads/songs/
 uploads/songs/*
+!uploads/covers/
+uploads/covers/*
 !uploads/.gitkeep
 !uploads/songs/.gitkeep
+!uploads/covers/.gitkeep
 
 # Unit test / coverage
 .coverage
