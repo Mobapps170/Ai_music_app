@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.email import send_password_reset_email
-from app.models import User, Role, PasswordResetToken
+from app.models import User, Role, PasswordResetToken, Like, Song
 from app.schemas import (
     RegisterIn, TokenOut, UserOut,
     ChangePasswordIn, ForgotPasswordIn, ResetPasswordIn,
@@ -58,6 +58,33 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)):
     return user
+
+
+@router.delete("/me", status_code=204)
+def delete_me(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Permanently delete the authenticated user's own account."""
+    if db.query(Song).filter(Song.uploaded_by == user.id).count() > 0:
+        other_admin = (
+            db.query(User)
+            .filter(User.role == Role.admin, User.id != user.id, User.is_active == True)
+            .first()
+        )
+        if not other_admin:
+            raise HTTPException(
+                400,
+                "Cannot delete the only admin account while songs are assigned to it.",
+            )
+        db.query(Song).filter(Song.uploaded_by == user.id).update({"uploaded_by": other_admin.id})
+
+    db.query(Like).filter(Like.user_id == user.id).delete(synchronize_session=False)
+    db.query(PasswordResetToken).filter(PasswordResetToken.user_id == user.id).delete(
+        synchronize_session=False
+    )
+    db.delete(user)
+    db.commit()
 
 
 @router.post("/change-password", status_code=204)

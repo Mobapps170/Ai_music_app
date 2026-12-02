@@ -132,9 +132,10 @@ def build_pdf(output_path: str):
         "   1.1  POST  /auth/register",
         "   1.2  POST  /auth/login",
         "   1.3  GET   /auth/me",
-        "   1.4  POST  /auth/change-password",
-        "   1.5  POST  /auth/forgot-password",
-        "   1.6  POST  /auth/reset-password",
+        "   1.4  DELETE /auth/me",
+        "   1.5  POST  /auth/change-password",
+        "   1.6  POST  /auth/forgot-password",
+        "   1.7  POST  /auth/reset-password",
         "2. Song Endpoints (/songs)",
         "   2.1  GET   /songs",
         "   2.2  GET   /songs/categories",
@@ -250,6 +251,17 @@ def build_pdf(output_path: str):
     pdf.status_line(400, "This reset link has already been used")
     pdf.status_line(400, "Reset link has expired. Please request a new one.")
     pdf.status_line(400, "Account not found or inactive")
+    pdf.spacer()
+
+    # -- 1.7 Delete Own Account --
+    pdf.check_break()
+    pdf.endpoint_header("DELETE", "/auth/me",
+                        "Permanently delete the authenticated user's own account.")
+    pdf.label("Authentication: Bearer Token (required)")
+    pdf.label("Response: 204 No Content (on success)")
+    pdf.label("Error Responses:")
+    pdf.status_line(401, "Not authenticated / invalid token")
+    pdf.status_line(400, "Cannot delete the only admin account while songs are assigned to it")
     pdf.spacer()
 
     # ===================================================================

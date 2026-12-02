@@ -48,6 +48,9 @@ def terms_page():
 def privacy_page():
     return FileResponse(LEGAL_DIR / "privacy.html")
 
+@app.get("/support", include_in_schema=False)
+def support_page():
+    return FileResponse(LEGAL_DIR / "support.html")
 COVER_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/media/covers", StaticFiles(directory=str(COVER_DIR)), name="covers")
 
